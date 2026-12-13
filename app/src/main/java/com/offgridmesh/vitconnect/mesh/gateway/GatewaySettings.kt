@@ -36,9 +36,13 @@ class GatewaySettings(context: Context) : ApiKeys {
             .apply()
     }
 
-    /** Which kinds of query this device could answer, given the keys it has. */
+    /**
+     * Which kinds of query this device can answer. Search needs no key (it falls back to
+     * Wikipedia; a Brave key just upgrades it), so every online device can serve it. Ask AI
+     * needs the owner's own Claude key.
+     */
     fun capabilities(): Set<QueryKind> = buildSet {
-        if (!braveKey.isNullOrBlank()) add(QueryKind.SEARCH)
+        add(QueryKind.SEARCH)
         if (!anthropicKey.isNullOrBlank()) add(QueryKind.ASK_AI)
     }
 

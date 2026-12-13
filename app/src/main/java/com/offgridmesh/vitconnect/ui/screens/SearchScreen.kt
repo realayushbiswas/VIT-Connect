@@ -41,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.offgridmesh.vitconnect.mesh.gateway.GatewayDiagnostics
 import com.offgridmesh.vitconnect.mesh.gateway.GatewayLimits
 import com.offgridmesh.vitconnect.mesh.gateway.QueryItem
 import com.offgridmesh.vitconnect.mesh.gateway.QueryKind
@@ -59,6 +60,8 @@ fun SearchScreen(viewModel: MeshViewModel, onBack: () -> Unit) {
     val gateways by viewModel.gateways.collectAsState()
     val online by viewModel.hasInternet.collectAsState()
     val serving by viewModel.servingAsGateway.collectAsState()
+    val shareOn by viewModel.shareEnabled.collectAsState()
+    val peers by viewModel.peers.collectAsState()
 
     var kind by remember { mutableStateOf(QueryKind.SEARCH) }
     var input by remember { mutableStateOf("") }
@@ -95,12 +98,23 @@ fun SearchScreen(viewModel: MeshViewModel, onBack: () -> Unit) {
                     color = if (answerLocally || nearest != null) MeshTeal else MaterialTheme.colorScheme.tertiary,
                     modifier = Modifier.padding(start = 16.dp, end = 12.dp),
                 )
-                if (serving) {
+                // Diagnostics: three facts that decide whether this feature can work at all.
+                Column(
+                    modifier = Modifier.padding(start = 16.dp, end = 12.dp, top = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(1.dp),
+                ) {
+                    val diagStyle = MaterialTheme.typography.labelSmall
+                    val diagColor = MaterialTheme.colorScheme.onSurfaceVariant
                     Text(
-                        "You're sharing your internet with the mesh",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 16.dp, end = 12.dp, top = 2.dp),
+                        "This phone: " + GatewayDiagnostics.describe(shareOn, online, viewModel.gatewayKinds()),
+                        style = diagStyle,
+                        color = diagColor,
+                    )
+                    Text(GatewayDiagnostics.peersHint(peers.size), style = diagStyle, color = diagColor)
+                    Text(
+                        "Gateways heard from: ${gateways.size}",
+                        style = diagStyle,
+                        color = diagColor,
                     )
                 }
             }
@@ -226,20 +240,29 @@ private fun GatewaySettingsDialog(viewModel: MeshViewModel, onDismiss: () -> Uni
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    "Add your own API keys to search or ask AI from this phone when it's online. " +
-                        "Turn on sharing and phones nearby with no internet can use your connection " +
-                        "for searches and AI questions — only those two things, never anything else " +
-                        "on your phone. Keys stay on this device.",
+                    "Turn on sharing and phones nearby with no internet can use your connection to " +
+                        "search the web — only that, never anything else on your phone. Search works " +
+                        "with no key (it uses Wikipedia). Keys are optional: a Brave key gives " +
+                        "fuller web results, and a Claude key adds Ask AI. Keys stay on this device.",
                     style = MaterialTheme.typography.bodySmall,
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Share my internet with the mesh", modifier = Modifier.weight(1f))
-                    Switch(checked = shareEnabled, onCheckedChange = { viewModel.setShareEnabled(it) })
+                    Switch(
+                        checked = shareEnabled,
+                        onCheckedChange = {
+                            // Save the keys typed so far too — otherwise flipping the switch and
+                            // closing the dialog leaves sharing "on" with no key, so the phone
+                            // silently never becomes a gateway.
+                            viewModel.saveGatewayKeys(braveKey, anthropicKey)
+                            viewModel.setShareEnabled(it)
+                        },
+                    )
                 }
                 OutlinedTextField(
                     value = braveKey,
                     onValueChange = { braveKey = it },
-                    label = { Text("Brave Search API key") },
+                    label = { Text("Brave Search key (optional)") },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth(),
@@ -247,18 +270,11 @@ private fun GatewaySettingsDialog(viewModel: MeshViewModel, onDismiss: () -> Uni
                 OutlinedTextField(
                     value = anthropicKey,
                     onValueChange = { anthropicKey = it },
-                    label = { Text("Claude API key (for Ask AI)") },
+                    label = { Text("Claude API key (optional, enables Ask AI)") },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                if (shareEnabled && braveKey.isBlank() && anthropicKey.isBlank()) {
-                    Text(
-                        "Add at least one key — without one there's nothing to share.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.tertiary,
-                    )
-                }
                 Spacer(Modifier.size(2.dp))
             }
         },

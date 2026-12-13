@@ -72,10 +72,62 @@ class QuerySandboxTest {
         assertEquals("claude-secret", http.lastHeaders["x-api-key"])
     }
 
+    private val wikiJson = """
+        {"pages":[
+          {"id":1,"key":"Kotlin_(programming_language)","title":"Kotlin","excerpt":"<span class=\"searchmatch\">Kotlin</span> is a general-purpose language","description":"Programming language"},
+          {"id":2,"key":"Empty_excerpt","title":"Fallback","excerpt":"","description":"Uses the description"},
+          {"id":3,"key":"","title":"No key so skipped","excerpt":"x","description":""}
+        ]}
+    """.trimIndent()
+
     @Test
-    fun missingKeyFailsWithoutCallingOut() {
+    fun searchWithoutABraveKeyFallsBackToKeylessWikipedia() {
+        val http = FakeHttp(HttpResult(200, wikiJson))
+        val response = QuerySandbox(FakeKeys(braveKey = null), http).execute(search("kotlin"))
+        assertTrue(response.ok)
+        assertTrue(http.lastUrl!!.startsWith(QuerySandbox.WIKIPEDIA_URL))
+        assertTrue(QuerySandbox.isAllowedUrl(http.lastUrl!!))
+        assertTrue(response.text.contains("1. Kotlin"))
+        assertTrue(response.text.contains("Kotlin is a general-purpose language"))
+        assertTrue(response.text.contains("2. Fallback\nUses the description"))
+        assertFalse(response.text.contains("No key so skipped"))
+        assertFalse(response.text.contains("<"))
+        assertTrue(response.text.contains("https://en.wikipedia.org/wiki/Kotlin_%28programming_language%29"))
+    }
+
+    @Test
+    fun wikipediaFallbackSendsNoCredentialsAndNoPersonalDetails() {
+        val http = FakeHttp(HttpResult(200, wikiJson))
+        QuerySandbox(FakeKeys(braveKey = " "), http).execute(search("a&b c"))
+        assertTrue(http.lastUrl!!.contains("q=a%26b+c"))
+        assertEquals(setOf("Accept", "User-Agent"), http.lastHeaders.keys)
+        assertFalse(http.lastHeaders.values.any { it.contains("secret") })
+    }
+
+    @Test
+    fun aBraveKeyStillTakesPriorityOverWikipedia() {
         val http = FakeHttp(HttpResult(200, braveJson))
-        val response = QuerySandbox(FakeKeys(braveKey = null), http).execute(search("x"))
+        QuerySandbox(FakeKeys(), http).execute(search("x"))
+        assertTrue(http.lastUrl!!.startsWith(QuerySandbox.BRAVE_URL))
+    }
+
+    @Test
+    fun wikipediaWithNoMatchesSaysSo() {
+        val response = QuerySandbox(FakeKeys(braveKey = null), FakeHttp(HttpResult(200, """{"pages":[]}"""))).execute(search("zzzz"))
+        assertTrue(response.ok)
+        assertEquals("No results found.", response.text)
+    }
+
+    @Test
+    fun wikipediaErrorsBecomeFailedResponses() {
+        assertFalse(QuerySandbox(FakeKeys(braveKey = null), FakeHttp(HttpResult(503, "down"))).execute(search("x")).ok)
+        assertFalse(QuerySandbox(FakeKeys(braveKey = null), FakeHttp(HttpResult(200, "not json"))).execute(search("x")).ok)
+    }
+
+    @Test
+    fun askAiStillNeedsItsKeyAndNeverCallsOutWithout() {
+        val http = FakeHttp(HttpResult(200, "{}"))
+        val response = QuerySandbox(FakeKeys(anthropicKey = null), http).execute(ask("hi"))
         assertFalse(response.ok)
         assertEquals(0, http.calls)
     }
@@ -127,6 +179,9 @@ class QuerySandboxTest {
     fun onlyTheTwoApiHostsAreAllowed() {
         assertTrue(QuerySandbox.isAllowedUrl("https://api.search.brave.com/res/v1/web/search?q=x"))
         assertTrue(QuerySandbox.isAllowedUrl("https://api.anthropic.com/v1/messages"))
+        assertTrue(QuerySandbox.isAllowedUrl("https://en.wikipedia.org/w/rest.php/v1/search/page?q=x&limit=5"))
+        assertFalse(QuerySandbox.isAllowedUrl("https://en.wikipedia.org/w/index.php?title=Special:Export"))
+        assertFalse(QuerySandbox.isAllowedUrl("https://en.wikipedia.org.evil.com/w/rest.php/v1/search/page?q=x"))
         assertFalse(QuerySandbox.isAllowedUrl("http://api.search.brave.com/res/v1/web/search?q=x"))
         assertFalse(QuerySandbox.isAllowedUrl("https://api.search.brave.com.evil.com/res/v1/web/search?q=x"))
         assertFalse(QuerySandbox.isAllowedUrl("https://api.search.brave.com/res/v1/web/searchX"))

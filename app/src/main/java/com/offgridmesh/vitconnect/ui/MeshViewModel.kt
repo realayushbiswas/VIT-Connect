@@ -66,6 +66,9 @@ class MeshViewModel(application: Application) : AndroidViewModel(application) {
     fun canAnswerLocally(kind: QueryKind): Boolean =
         hasInternet.value && kind in meshManager.gatewaySettings.capabilities()
 
+    /** Kinds of query this phone has a saved API key for. Feeds [com.offgridmesh.vitconnect.mesh.gateway.GatewayDiagnostics]. */
+    fun gatewayKinds(): Set<QueryKind> = meshManager.gatewaySettings.capabilities()
+
     fun setShareEnabled(enabled: Boolean) = meshManager.gatewaySettings.setShareEnabled(enabled)
 
     val braveKey: String get() = meshManager.gatewaySettings.braveKey.orEmpty()
