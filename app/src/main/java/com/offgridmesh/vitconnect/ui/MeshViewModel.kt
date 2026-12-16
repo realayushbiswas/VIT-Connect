@@ -74,6 +74,8 @@ class MeshViewModel(application: Application) : AndroidViewModel(application) {
     val braveKey: String get() = meshManager.gatewaySettings.braveKey.orEmpty()
     val anthropicKey: String get() = meshManager.gatewaySettings.anthropicKey.orEmpty()
 
-    fun saveGatewayKeys(brave: String, anthropic: String) =
-        meshManager.gatewaySettings.setKeys(brave, anthropic)
+    val groqKey: String get() = meshManager.gatewaySettings.groqKey.orEmpty()
+
+    fun saveGatewayKeys(brave: String, anthropic: String, groq: String) =
+        meshManager.gatewaySettings.setKeys(brave, anthropic, groq)
 }

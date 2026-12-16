@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -233,17 +235,22 @@ private fun GatewaySettingsDialog(viewModel: MeshViewModel, onDismiss: () -> Uni
     val shareEnabled by viewModel.shareEnabled.collectAsState()
     var braveKey by remember { mutableStateOf(viewModel.braveKey) }
     var anthropicKey by remember { mutableStateOf(viewModel.anthropicKey) }
+    var groqKey by remember { mutableStateOf(viewModel.groqKey) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Internet gateway") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 Text(
                     "Turn on sharing and phones nearby with no internet can use your connection to " +
                         "search the web — only that, never anything else on your phone. Search works " +
-                        "with no key (it uses Wikipedia). Keys are optional: a Brave key gives " +
-                        "fuller web results, and a Claude key adds Ask AI. Keys stay on this device.",
+                        "with no key (it uses Wikipedia). Keys are optional: a free Groq key adds " +
+                        "Ask AI (a Claude key works too), and a Brave key gives fuller web " +
+                        "results. Keys stay on this device.",
                     style = MaterialTheme.typography.bodySmall,
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -254,7 +261,7 @@ private fun GatewaySettingsDialog(viewModel: MeshViewModel, onDismiss: () -> Uni
                             // Save the keys typed so far too — otherwise flipping the switch and
                             // closing the dialog leaves sharing "on" with no key, so the phone
                             // silently never becomes a gateway.
-                            viewModel.saveGatewayKeys(braveKey, anthropicKey)
+                            viewModel.saveGatewayKeys(braveKey, anthropicKey, groqKey)
                             viewModel.setShareEnabled(it)
                         },
                     )
@@ -268,9 +275,17 @@ private fun GatewaySettingsDialog(viewModel: MeshViewModel, onDismiss: () -> Uni
                     modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
+                    value = groqKey,
+                    onValueChange = { groqKey = it },
+                    label = { Text("Groq API key (free, enables Ask AI)") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
                     value = anthropicKey,
                     onValueChange = { anthropicKey = it },
-                    label = { Text("Claude API key (optional, enables Ask AI)") },
+                    label = { Text("Claude API key (optional, alternative)") },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth(),
@@ -280,7 +295,7 @@ private fun GatewaySettingsDialog(viewModel: MeshViewModel, onDismiss: () -> Uni
         },
         confirmButton = {
             TextButton(onClick = {
-                viewModel.saveGatewayKeys(braveKey, anthropicKey)
+                viewModel.saveGatewayKeys(braveKey, anthropicKey, groqKey)
                 onDismiss()
             }) { Text("Save") }
         },
