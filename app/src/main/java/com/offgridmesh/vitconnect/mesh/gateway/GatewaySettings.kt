@@ -28,18 +28,24 @@ class GatewaySettings(context: Context) : ApiKeys {
 
     override val braveKey: String? get() = prefs.getString(KEY_BRAVE, null)
     override val anthropicKey: String? get() = prefs.getString(KEY_ANTHROPIC, null)
+    override val groqKey: String? get() = prefs.getString(KEY_GROQ, null)
 
-    fun setKeys(brave: String, anthropic: String) {
+    fun setKeys(brave: String, anthropic: String, groq: String) {
         prefs.edit()
             .putString(KEY_BRAVE, brave.trim())
             .putString(KEY_ANTHROPIC, anthropic.trim())
+            .putString(KEY_GROQ, groq.trim())
             .apply()
     }
 
-    /** Which kinds of query this device could answer, given the keys it has. */
+    /**
+     * Which kinds of query this device can answer. Search needs no key (it falls back to
+     * Wikipedia; a Brave key just upgrades it), so every online device can serve it. Ask AI
+     * needs the owner's own Groq key (free) or Claude key.
+     */
     fun capabilities(): Set<QueryKind> = buildSet {
-        if (!braveKey.isNullOrBlank()) add(QueryKind.SEARCH)
-        if (!anthropicKey.isNullOrBlank()) add(QueryKind.ASK_AI)
+        add(QueryKind.SEARCH)
+        if (!groqKey.isNullOrBlank() || !anthropicKey.isNullOrBlank()) add(QueryKind.ASK_AI)
     }
 
     private companion object {
@@ -47,6 +53,7 @@ class GatewaySettings(context: Context) : ApiKeys {
         const val KEY_SHARE = "share_enabled"
         const val KEY_BRAVE = "brave_key"
         const val KEY_ANTHROPIC = "anthropic_key"
+        const val KEY_GROQ = "groq_key"
     }
 }
 

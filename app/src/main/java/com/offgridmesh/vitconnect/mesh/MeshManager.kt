@@ -17,6 +17,7 @@ import com.offgridmesh.vitconnect.mesh.gateway.QueryResponse
 import com.offgridmesh.vitconnect.mesh.gateway.QuerySandbox
 import com.offgridmesh.vitconnect.mesh.gateway.QueryStatus
 import com.offgridmesh.vitconnect.mesh.gateway.RateLimiter
+import com.offgridmesh.vitconnect.mesh.gateway.SensitiveQueryGuard
 import com.google.android.gms.nearby.Nearby
 import com.google.android.gms.nearby.connection.AdvertisingOptions
 import com.google.android.gms.nearby.connection.ConnectionInfo
@@ -562,6 +563,9 @@ class MeshManager(private val appContext: Context) {
     /** Starts a search / AI query. Returns false (and does nothing) if [rawText] is blank or too long. */
     fun submitQuery(kind: QueryKind, rawText: String): Boolean {
         val text = QuerySandbox.cleanQuery(rawText) ?: return false
+        // Second line of defence behind the warning on the Search screen: never send a question
+        // that looks like it holds personal data or a secret out to a gateway.
+        if (SensitiveQueryGuard.check(text) != null) return false
         val item = QueryItem(
             id = UUID.randomUUID().toString().replace("-", "").take(12),
             kind = kind,
