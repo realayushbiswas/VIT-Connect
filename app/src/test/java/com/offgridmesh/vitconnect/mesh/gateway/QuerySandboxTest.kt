@@ -125,6 +125,21 @@ class QuerySandboxTest {
     }
 
     @Test
+    fun keylessWikipediaSearchNeverSeesAnyOtherKeyOrSecret() {
+        // Every other key is set; the Wikipedia request must still carry none of them.
+        val http = FakeHttp(HttpResult(200, wikiJson))
+        QuerySandbox(FakeKeys(braveKey = null, anthropicKey = "claude-secret", groqKey = "gsk_secret"), http)
+            .execute(search("kotlin"))
+        assertTrue(http.lastUrl!!.startsWith(QuerySandbox.WIKIPEDIA_URL))
+        val everythingSent = http.lastUrl + http.lastHeaders.entries.joinToString() + http.lastBody
+        listOf("claude-secret", "gsk_secret", "brave-secret").forEach {
+            assertFalse("leaked $it", everythingSent.contains(it))
+        }
+        assertEquals(null, http.lastBody) // a plain GET: nothing in a body either
+        assertFalse(http.lastHeaders.keys.any { it.equals("Authorization", true) || it.equals("Cookie", true) })
+    }
+
+    @Test
     fun aBraveKeyStillTakesPriorityOverWikipedia() {
         val http = FakeHttp(HttpResult(200, braveJson))
         QuerySandbox(FakeKeys(), http).execute(search("x"))

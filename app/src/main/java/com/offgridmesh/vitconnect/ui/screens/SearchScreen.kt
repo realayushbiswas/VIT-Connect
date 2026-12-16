@@ -48,6 +48,7 @@ import com.offgridmesh.vitconnect.mesh.gateway.GatewayLimits
 import com.offgridmesh.vitconnect.mesh.gateway.QueryItem
 import com.offgridmesh.vitconnect.mesh.gateway.QueryKind
 import com.offgridmesh.vitconnect.mesh.gateway.QueryStatus
+import com.offgridmesh.vitconnect.mesh.gateway.SensitiveQueryGuard
 import com.offgridmesh.vitconnect.ui.MeshViewModel
 import com.offgridmesh.vitconnect.ui.theme.MeshTeal
 
@@ -159,6 +160,16 @@ fun SearchScreen(viewModel: MeshViewModel, onBack: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(6.dp))
+            val sensitiveWarning = SensitiveQueryGuard.check(input)
+            Text(
+                text = sensitiveWarning
+                    ?: "Your question is read by the phone that answers it and sent to a public " +
+                        "service. Don't include passwords, ID numbers or other personal details.",
+                style = MaterialTheme.typography.labelSmall,
+                color = if (sensitiveWarning != null) MaterialTheme.colorScheme.error
+                else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(4.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
                     value = input,
@@ -172,7 +183,7 @@ fun SearchScreen(viewModel: MeshViewModel, onBack: () -> Unit) {
                     onClick = {
                         if (viewModel.submitQuery(kind, input)) input = ""
                     },
-                    enabled = input.isNotBlank(),
+                    enabled = input.isNotBlank() && sensitiveWarning == null,
                 ) {
                     Icon(Icons.Filled.Search, contentDescription = "Submit")
                 }
